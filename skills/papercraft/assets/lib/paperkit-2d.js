@@ -529,6 +529,10 @@ function applyTooth(g, W, H, a) {
 let _onPrint = null;
 export function onPrint(fn) { _onPrint = fn; }
 
+const RTL_RE = /[\u0591-\u07FF\u08A0-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+export const PAPER_SERIF = "Georgia, 'Times New Roman', 'Geeza Pro', 'SF Arabic', 'Amiri', 'Cairo', serif";
+export function isRtlText(s) { return RTL_RE.test(String(s ?? '')); }
+
 export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed = 1, paint = null, maxPx = 2048, bleed = null, tooth = 0.45, effects = 1, holes = null } = {}) {
   const t0 = performance.now();
   // effects: 0 = layers print flat (no lip / shadow / shade / cut edge): for pieces the lens blurs anyway (far, near)
@@ -548,7 +552,7 @@ export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed =
   // framing, where the hero is ~3.6 units) times the depth multiplier, converted to print pixels
   const depthPx = (k = 1) => Math.max(1.2 * scale, Math.min(16 * scale, 0.1 * ppu * k));
   const P = {
-    g, r, box, px, pts, U,
+    g, r, box, px, ppu, pts, U,
     clip() { g.save(); tracePath(g, pts); g.clip(); },
     unclip() { g.restore(); },
     fill(color) { g.fillStyle = color; g.fillRect(box.x0 - 1, box.y0 - 1, box.w + 2, box.h + 2); },
@@ -627,6 +631,33 @@ export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed =
     /** Any extra drawing in shape units: P.draw(g => { ... }). Flat print: no layer effects. */
     draw(fn) { g.save(); fn(g, P); g.restore(); },
     /**
+     * Draw right-side-up text at (x, y) in shape units, with automatic Arabic/RTL direction and serif fallbacks.
+     * size is in shape units (default 0.18 * U); layer: true prints cut-paper applique lettering with lip and shadow.
+     */
+    text(text, x, y, { size = 0.18 * U, font = PAPER_SERIF, weight = '600', italic = false, color = '#3a291c',
+      align = 'center', baseline = 'middle', dir = 'auto', maxWidth = null, layer = false, ...layerOpts } = {}) {
+      const s = String(text ?? '');
+      if (!s) return;
+      const rtl = dir === 'auto' ? RTL_RE.test(s) : dir === 'rtl';
+      const fontPx = Math.max(1, Math.round(size * ppu));
+      const fontSpec = `${italic ? 'italic ' : ''}${weight ? weight + ' ' : ''}${fontPx}px ${font}`;
+      const drawAt = (ctx) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(1 / ppu, -1 / ppu);
+        ctx.font = fontSpec;
+        ctx.fillStyle = color;
+        ctx.textAlign = align;
+        ctx.textBaseline = baseline;
+        if ('direction' in ctx) ctx.direction = rtl ? 'rtl' : 'ltr';
+        if (maxWidth != null) ctx.fillText(s, 0, 0, maxWidth * ppu);
+        else ctx.fillText(s, 0, 0);
+        ctx.restore();
+      };
+      if (layer) P.layer((mg) => drawAt(mg), color, { depth: 0.35, lip: 0.35, shade: 0.4, ...layerOpts });
+      else drawAt(g);
+    },
+    /**
      * One cut-paper layer laid on the print (see "applique" above). shape: a Path2D or an outline [[x, y], ...] in
      * shape units filled with `color`, or a function (g, P) that FILLS the part itself (several fills, transforms,
      * gradients, several colours: all of it becomes ONE layer, and every separate part in it still gets its own lip and
@@ -667,13 +698,34 @@ export function printCard(pts, { pxPerUnit = 64, scale = 1, sheet = null, seed =
         else { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(M, 0, 0); g.restore(); }
         mg.save(); mg.setTransform(1, 0, 0, 1, 0, 0); mg.clearRect(0, 0, W, H); mg.restore();
       };
+      let rawFont = '';
       const proxy = new Proxy(mg, {
         get(t, k) {
           if (k === 'fill' || k === 'fillRect') return (...a) => { t[k](...a); flush(mode); };
-          if (k === 'stroke' || k === 'strokeRect' || k === 'fillText' || k === 'drawImage') return (...a) => { t[k](...a); flush('print'); };
+          if (k === 'fillText' || k === 'strokeText') return (txt, tx = 0, ty = 0, ...rest) => {
+            t.save();
+            const m = typeof t.getTransform === 'function' ? t.getTransform() : null;
+            if (!m || m.d < 0) {
+              t.translate(tx, ty);
+              const fStr = rawFont || t.font || '';
+              const fm = fStr.match(/([\d.]+)\s*px/i);
+              if (fm && parseFloat(fm[1]) < 4 && ppu > 4) {
+                t.scale(1 / ppu, -1 / ppu);
+                t.font = fStr.replace(/([\d.]+)\s*px/i, `${Math.max(1, Math.round(parseFloat(fm[1]) * ppu))}px`);
+              } else {
+                t.scale(1, -1);
+              }
+              tx = 0; ty = 0;
+            }
+            if ('direction' in t && (!t.direction || t.direction === 'inherit') && RTL_RE.test(String(txt ?? ''))) t.direction = 'rtl';
+            t[k](txt, tx, ty, ...rest);
+            t.restore();
+            flush('print');
+          };
+          if (k === 'stroke' || k === 'strokeRect' || k === 'drawImage') return (...a) => { t[k](...a); flush('print'); };
           const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
         },
-        set(t, k, v) { t[k] = v; return true; },
+        set(t, k, v) { if (k === 'font') rawFont = String(v); t[k] = v; return true; },
       });
       fn(proxy, (c, how) => { mode = how === 'print' ? 'print' : 'layer'; return c; });
     },

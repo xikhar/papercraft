@@ -94,6 +94,13 @@ test('validateOutline catches self-intersections, NaN, and degenerate polygons',
   assert.equal(P2.validateOutline(linePoly).ok, false);
 });
 
+test('isRtlText and PAPER_SERIF detect Arabic/RTL scripts and provide Arabic serif fallbacks', () => {
+  assert.equal(P2.isRtlText('واحة الورق'), true);
+  assert.equal(P2.isRtlText('Papercraft 2026 - مكتبة السماء'), true);
+  assert.equal(P2.isRtlText('Countryside Bakery'), false);
+  assert.ok(P2.PAPER_SERIF.includes('Geeza Pro') && P2.PAPER_SERIF.includes('Amiri'));
+});
+
 console.log('=== 2. paper-motion.js ===');
 test('FlapSpring meets rise overshoot & settle acceptance bands', () => {
   const f = new PM.FlapSpring({ p: 0, size: 0.4 });

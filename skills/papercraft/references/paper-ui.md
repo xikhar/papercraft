@@ -252,8 +252,8 @@ the brightness on top.
 
 | Use | Setting |
 |---|---|
-| Font | `Georgia, 'Times New Roman', serif` everywhere; no web font needed |
-| Labels | weight 600, uppercase, letter-spacing 0.14-0.16 em (hand-made small caps); ink alpha 0.72 at large sizes |
+| Font | `Georgia, 'Times New Roman', 'Geeza Pro', 'SF Arabic', 'Amiri', serif` everywhere; no web font needed |
+| Labels | weight 600, uppercase, letter-spacing 0.14-0.16 em (hand-made small caps; reset `letter-spacing: 0; text-transform: none` for Arabic/RTL so cursive joins stay connected); ink alpha 0.72 at large sizes |
 | Numbers | italic, ink alpha 0.86 |
 | Body text (web) | weight 400, 16-18 px, line-height 1.5, ink alpha 0.8 or more |
 | Smallest label | 9 px at 720p (7 px was unreadable) |
@@ -296,11 +296,12 @@ The base card recipe is in `web-2d.md` section 5, and the paper-spring easings (
   --contact: 2px 3px 2px rgb(74 44 34 / .45);        /* tight shadow where the card meets the layer below */
   --cast: 10px 14px 22px rgb(74 44 34 / .22);        /* wide shadow toward the light's far side (light upper left) */
 }
-body { margin: 0; background: var(--surround); color: var(--ink); font: 17px/1.5 Georgia, 'Times New Roman', serif; }
+body { margin: 0; background: var(--surround); color: var(--ink); font: 17px/1.5 Georgia, 'Times New Roman', 'Geeza Pro', 'SF Arabic', 'Amiri', serif; }
 .panel { position: relative; background: var(--paper, none), var(--page); border-radius: 3px 5px 4px 6px;
          box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), var(--cast); padding: 1.5rem 1.75rem; }
 .panel .panel { --cast: 3px 5px 8px rgb(74 44 34 / .2); }   /* a card on a card: a smaller gap, a smaller shadow */
-.label { font-weight: 600; text-transform: uppercase; letter-spacing: .16em; font-size: .78rem; }
+.label { font-weight: 600; text-transform: uppercase; letter-spacing: .16em; font-size: .78rem; unicode-bidi: plaintext; }
+.label:lang(ar), [dir="rtl"] .label { letter-spacing: 0; text-transform: none; }
 ```
 
 **Fibre.** In a page, generate the kit's sheet once and use it as a seamless tile:
@@ -355,10 +356,11 @@ function deckle(el, seed = 1, amp = 0.02) {
 **Buttons that press like card.**
 
 ```css
-.btn { font: 600 .8rem/1 Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase;
+.btn { font: 600 .8rem/1 Georgia, 'Times New Roman', 'Geeza Pro', 'SF Arabic', 'Amiri', serif; letter-spacing: .14em; text-transform: uppercase;
        color: var(--ink); background: var(--paper, none), var(--page); border: 0; border-radius: 3px 4px 3px 5px;
        padding: .75em 1.25em; box-shadow: var(--cut), 1px 2px 0 var(--edge), var(--contact), var(--cast);
-       transition: transform .08s, box-shadow .08s; }
+       transition: transform .08s, box-shadow .08s; unicode-bidi: plaintext; }
+.btn:lang(ar), [dir="rtl"] .btn { letter-spacing: 0; text-transform: none; }
 .btn:hover { transform: translateY(-1px); }                          /* lifted a hair: no glow, no colour change */
 .btn:active { transform: translate(1px, 2px); box-shadow: var(--cut), 0 0 0 var(--edge), 1px 1px 1px rgb(74 44 34 / .45); } /* pressed flat */
 .btn:focus-visible { outline: 2px dashed var(--ink); outline-offset: 3px; }  /* an inked focus ring, always visible */

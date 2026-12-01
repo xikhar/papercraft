@@ -522,7 +522,7 @@ def encode_mp4(source, colour, fps, n, mp4, paper_wav=None, music_wav=None, pape
         audio = ['-map', '0:v:0', '-map', '[aout]', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2']
 
     tmp_mp4 = mp4 + '.tmp.mp4'
-    cmd += ['-vf', vf, '-frames:v', str(n), '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'medium' if colour else 'slow', '-crf', '18',
+    cmd += ['-vf', vf, '-r', fps_arg(fps), '-frames:v', str(n), '-c:v', 'libx264', '-profile:v', 'high', '-preset', 'medium' if colour else 'slow', '-crf', '18',
             '-g', str(max(1, round(fps / 2))), '-bf', '2',
             '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
             *(audio or ['-an']), '-movflags', '+faststart', tmp_mp4]

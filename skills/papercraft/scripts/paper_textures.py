@@ -648,6 +648,17 @@ def lit(alb_srgb, nrm, wrap=0.3, light=(-0.5, 0.55, 0.67)):
 
 
 def font(size):
+    for p in (
+        '/System/Library/Fonts/Supplemental/Arial.ttf',
+        '/System/Library/Fonts/Supplemental/Tahoma.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        'C:/Windows/Fonts/arial.ttf',
+    ):
+        if os.path.isfile(p):
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                pass
     try:
         return ImageFont.load_default(size=size)
     except Exception:  # older Pillow: bitmap font

@@ -59,10 +59,40 @@ def load(path):
 
 
 def font(px):
+    for p in (
+        '/System/Library/Fonts/Supplemental/Arial.ttf',
+        '/System/Library/Fonts/Supplemental/Tahoma.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        'C:/Windows/Fonts/arial.ttf',
+    ):
+        if os.path.isfile(p):
+            try:
+                return ImageFont.truetype(p, px)
+            except Exception:
+                pass
     try:
         return ImageFont.load_default(size=px)
     except (TypeError, OSError, AttributeError):   # old Pillow or no FreeType: small bitmap font
         return ImageFont.load_default()
+
+
+def shape_label(text):
+    text = str(text or '')
+    if not any('\u0600' <= ch <= '\u08ff' or '\ufb50' <= ch <= '\ufeff' for ch in text):
+        return text
+    try:
+        from PIL import features
+        if features.check('raqm'):
+            return text
+    except Exception:
+        pass
+    try:
+        import importlib
+        arabic_reshaper = importlib.import_module('arabic_reshaper')
+        bidi_alg = importlib.import_module('bidi.algorithm')
+        return bidi_alg.get_display(arabic_reshaper.reshape(text))
+    except Exception:
+        return text
 
 
 def resize_h(im, h, nearest=False):
@@ -103,8 +133,9 @@ def grid(panels, cols, gap, strip_h, fnt):
         x0 = gap + c * (cw + gap)
         y0 = gap + r * (ph + strip_h + gap)
         d.rectangle([x0, y0, x0 + cw - 1, y0 + strip_h - 1], fill=STRIP)
-        tb = d.textbbox((0, 0), label, font=fnt)
-        d.text((x0 + (cw - (tb[2] - tb[0])) // 2 - tb[0], y0 + (strip_h - (tb[3] - tb[1])) // 2 - tb[1]), label,
+        shown = shape_label(label)
+        tb = d.textbbox((0, 0), shown, font=fnt)
+        d.text((x0 + (cw - (tb[2] - tb[0])) // 2 - tb[0], y0 + (strip_h - (tb[3] - tb[1])) // 2 - tb[1]), shown,
                fill=INK, font=fnt)
         block.paste(p, (x0 + (cw - p.width) // 2, y0 + strip_h + (ph - p.height) // 2))
     return block
