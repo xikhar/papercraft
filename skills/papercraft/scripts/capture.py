@@ -108,24 +108,48 @@ def serve(root, upload_state):
     token = secrets.token_hex(12)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'   # keep-alive: a page imports a dozen modules at once, and one short-lived
+                                        # connection per file gets reset on some machines (net::ERR_CONNECTION_RESET)
+
         def log_message(self, *a):
             pass
+
+        def _reject(self, code, body_read=False):
+            # answer with a complete zero-length reply the client can read at once; when the
+            # request body is still unread, drain it first so a keep-alive connection stays usable
+            if not body_read:
+                try:
+                    n = int(self.headers.get('Content-Length', '0') or '0')
+                except ValueError:
+                    n = -1
+                if n < 0 or n > MAX_CHUNK:
+                    self.close_connection = True
+                    n = 0
+                while n > 0:
+                    chunk = self.rfile.read(min(n, 65536))
+                    if not chunk:
+                        self.close_connection = True
+                        break
+                    n -= len(chunk)
+            self.send_response(code)
+            self.send_header('Content-Length', '0')
+            self.end_headers()
 
         def do_POST(self):
             m = re.fullmatch(rf'/__pc_chunk/{token}/(\d+)', self.path)
             if not m:
-                self.send_response(404); self.end_headers(); return
+                self._reject(404); return
             try:
                 n = int(self.headers.get('Content-Length', '0'))
             except ValueError:
                 n = -1
             if n < 0 or n > MAX_CHUNK:
-                self.send_response(400); self.end_headers(); return
+                self._reject(400); return
             data = self.rfile.read(n) if n > 0 else b''
             with lock:   # chunks are numbered: a retried upload is written once, and only in order
                 fp, seq = upload_state.get('fp'), int(m[1])
                 if fp is None or seq > upload_state.get('seq', 0):
-                    self.send_response(409); self.end_headers(); return
+                    self._reject(409, body_read=True); return
                 if seq == upload_state.get('seq', 0):
                     fp.write(data)
                     upload_state['seq'] = seq + 1
