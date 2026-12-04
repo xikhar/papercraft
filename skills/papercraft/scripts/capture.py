@@ -592,8 +592,9 @@ def main():
                 pg.on('crash', lambda *_: errors.append('the page crashed'))
                 pg.on('response', lambda r: errors.append(f'HTTP {r.status} loading {r.url}') if r.status >= 400 and r.request.resource_type in ('script', 'document') else None)
                 pg.on('requestfailed', lambda req: errors.append(f'request failed ({req.failure}) loading {req.url}') if req.resource_type in ('script', 'document') else None)
+                e0 = len(errors)   # an error on an earlier page is reported at the end, not here; snapshot taken before goto so an exception thrown while the page loads surfaces now instead of at the readiness deadline
                 pg.goto(f'http://127.0.0.1:{port}/{page}?{q}')
-                ready, e0 = False, len(errors)   # an error on an earlier page is reported at the end, not here
+                ready = False
                 deadline = time.monotonic() + 300.0
                 while time.monotonic() < deadline and len(errors) == e0:
                     try:
