@@ -108,6 +108,11 @@ def serve(root, upload_state):
     token = secrets.token_hex(12)
 
     class Handler(http.server.SimpleHTTPRequestHandler):
+        # Windows' registry can map .js to text/plain, which browsers refuse for module scripts
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                          '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
+                          '.wasm': 'application/wasm'}
+
         def log_message(self, *a):
             pass
 
