@@ -47,7 +47,9 @@ npx skills add xikhar/papercraft
 ```
 
 Or copy `skills/papercraft/` into your agent's skills folder. Works with any agent that supports
-[Agent Skills](https://agentskills.io) (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, ...). Then just ask for
+[Agent Skills](https://agentskills.io) (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, ...). If you want to try
+it without installing anything locally, you can also
+[describe a world or upload a sketch to build a pop-up papercraft scene in your browser](https://socialistic.ai/en/skill/papercraft-c5beac?utm_source=github&utm_medium=readme&utm_campaign=20261228-trending-ai-skill-authors&utm_content=hyperlink). Then just ask for
 something paper:
 
 - "make our bakery landing page feel like a pop-up storybook"
